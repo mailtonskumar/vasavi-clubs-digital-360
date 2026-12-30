@@ -1,13 +1,12 @@
-
 import { useEffect, useState } from 'react'
 import type { FormEvent } from 'react'
 import {
   Activity, Bell, Building2, CalendarDays, ChevronRight, CircleDollarSign,
   ClipboardList, LayoutDashboard, LogOut, MapPinned, ShieldCheck,
-  Users, UserRound, RefreshCw
+  Users, UserRound, RefreshCw, ArrowLeft, Mail, Phone, Hash, Plus, Pencil, Trash2, X
 } from 'lucide-react'
 import { supabase } from './lib/supabase'
-import type { Club, District, Region, RoleAssignment } from './types'
+import type { Club, ClubLeadership, LeadershipPosition, District, Region, RoleAssignment } from './types'
 
 type Profile = { full_name: string }
 
@@ -23,6 +22,27 @@ export default function App() {
   const [regions, setRegions] = useState<Region[]>([])
   const [clubs, setClubs] = useState<Club[]>([])
   const [dataLoading, setDataLoading] = useState(false)
+  const [selectedClub, setSelectedClub] = useState<Club | null>(null)
+  const [leadership, setLeadership] = useState<ClubLeadership[]>([])
+  const [leadershipLoading, setLeadershipLoading] = useState(false)
+  const [showLeadershipForm, setShowLeadershipForm] = useState(false)
+  const [editingLeader, setEditingLeader] = useState<ClubLeadership | null>(null)
+  const [leaderName, setLeaderName] = useState('')
+  const [leaderPosition, setLeaderPosition] = useState<LeadershipPosition>('PRESIDENT')
+  const [leaderMobile, setLeaderMobile] = useState('')
+  const [leaderEmail, setLeaderEmail] = useState('')
+  const [termStart, setTermStart] = useState('')
+  const [termEnd, setTermEnd] = useState('')
+  const [leaderSaving, setLeaderSaving] = useState(false)
+  const [leadershipMessage, setLeadershipMessage] = useState('')
+  const [activePage, setActivePage] = useState('dashboard')
+  const [showClubForm, setShowClubForm] = useState(false)
+  const [clubName, setClubName] = useState('')
+  const [clubCode, setClubCode] = useState('')
+  const [clubRegionId, setClubRegionId] = useState('')
+  const [clubStatus, setClubStatus] = useState('ACTIVE')
+  const [clubSaving, setClubSaving] = useState(false)
+  const [clubMessage, setClubMessage] = useState('')
 
   useEffect(() => {
     supabase.auth.getSession().then(({ data, error: sessionError }) => {
@@ -48,6 +68,10 @@ export default function App() {
       setDistrict(null)
       setRegions([])
       setClubs([])
+      setSelectedClub(null)
+      setActivePage('dashboard')
+      setLeadership([])
+      setShowLeadershipForm(false)
     }
   }, [session?.user?.id])
 
@@ -142,6 +166,7 @@ export default function App() {
 
         if (clubError) throw clubError
         setClubs(clubData || [])
+        setSelectedClub(null)
       } else {
         setError(
           'The first dashboard release is configured for the District Governor. Regional and club dashboards will be added in the next development milestone.'
@@ -156,10 +181,141 @@ export default function App() {
     }
   }
 
+  function startAddClub() {
+    setClubName('')
+    setClubCode('')
+    setClubRegionId(regions[0]?.id || '')
+    setClubStatus('ACTIVE')
+    setClubMessage('')
+    setShowClubForm(true)
+  }
+
+  async function saveClub(event: FormEvent) {
+    event.preventDefault()
+    if (!district || !clubRegionId || !clubName.trim()) return
+    if (!regions.some((region) => region.id === clubRegionId)) {
+      setClubMessage('Please select a region within your district.')
+      return
+    }
+    setClubSaving(true)
+    setClubMessage('')
+    try {
+      const { error: insertError } = await supabase.from('clubs').insert({
+        region_id: clubRegionId,
+        name: clubName.trim(),
+        club_code: clubCode.trim() || null,
+        status: clubStatus,
+      })
+      if (insertError) throw insertError
+      setShowClubForm(false)
+      setClubMessage('Club registered successfully.')
+      await loadDashboard()
+    } catch (e: any) {
+  console.error('Club registration error:', e)
+
+  setClubMessage(
+    e?.message ||
+    e?.details ||
+    e?.hint ||
+    JSON.stringify(e) ||
+    'Unable to register club.'
+  )
+} finally {
+      setClubSaving(false)
+    }
+  }
+
+  async function openClub(club: Club) {
+    setSelectedClub(club)
+    setLeadership([])
+    setLeadershipMessage('')
+    setShowLeadershipForm(false)
+    setLeadershipLoading(true)
+    const { data, error: fetchError } = await supabase
+      .from('club_leadership')
+      .select('*')
+      .eq('club_id', club.id)
+      .order('position')
+      .order('full_name')
+    if (fetchError) setLeadershipMessage(fetchError.message)
+    else setLeadership(data || [])
+    setLeadershipLoading(false)
+  }
+
+  function startAddLeader() {
+    setEditingLeader(null)
+    setLeaderName('')
+    setLeaderPosition('PRESIDENT')
+    setLeaderMobile('')
+    setLeaderEmail('')
+    setTermStart('')
+    setTermEnd('')
+    setShowLeadershipForm(true)
+  }
+
+  function startEditLeader(person: ClubLeadership) {
+    setEditingLeader(person)
+    setLeaderName(person.full_name)
+    setLeaderPosition(person.position)
+    setLeaderMobile(person.mobile_number || '')
+    setLeaderEmail(person.email || '')
+    setTermStart(person.term_start || '')
+    setTermEnd(person.term_end || '')
+    setShowLeadershipForm(true)
+  }
+
+  async function saveLeader(event: FormEvent) {
+    event.preventDefault()
+    if (!selectedClub) return
+    setLeaderSaving(true)
+    setLeadershipMessage('')
+    const payload = {
+      club_id: selectedClub.id,
+      position: leaderPosition,
+      full_name: leaderName.trim(),
+      mobile_number: leaderMobile.trim() || null,
+      email: leaderEmail.trim() || null,
+      term_start: termStart || null,
+      term_end: termEnd || null,
+      is_active: true,
+      updated_at: new Date().toISOString(),
+    }
+    let result
+    if (editingLeader) {
+      result = await supabase.from('club_leadership').update(payload).eq('id', editingLeader.id)
+    } else {
+      // For the three principal offices, update the existing active office holder instead of creating duplicates.
+      if (leaderPosition !== 'EXECUTIVE_MEMBER') {
+        const existing = leadership.find((x) => x.position === leaderPosition && x.is_active)
+        if (existing) {
+          result = await supabase.from('club_leadership').update(payload).eq('id', existing.id)
+        } else {
+          result = await supabase.from('club_leadership').insert(payload)
+        }
+      } else {
+        result = await supabase.from('club_leadership').insert(payload)
+      }
+    }
+    if (result?.error) setLeadershipMessage(result.error.message)
+    else {
+      setShowLeadershipForm(false)
+      await openClub(selectedClub)
+      setLeadershipMessage('Leadership details saved successfully.')
+    }
+    setLeaderSaving(false)
+  }
+
+  async function deleteLeader(person: ClubLeadership) {
+    if (!window.confirm(`Remove ${person.full_name} from this leadership list?`)) return
+    const { error: deleteError } = await supabase.from('club_leadership').delete().eq('id', person.id)
+    if (deleteError) setLeadershipMessage(deleteError.message)
+    else if (selectedClub) await openClub(selectedClub)
+  }
+
   if (loading) {
     return (
       <div className="center-screen">
-        Loading Vasavi Clubs Digital 360°…
+        Loading Vasavi Clubs Digital 360Â°â€¦
       </div>
     )
   }
@@ -180,7 +336,7 @@ export default function App() {
             VASAVI CLUBS INTERNATIONAL
           </p>
 
-          <h1>Digital 360°</h1>
+          <h1>Digital 360Â°</h1>
 
           <p className="muted">
             District administration and club management platform
@@ -244,46 +400,46 @@ export default function App() {
 
           <div>
             <strong>Vasavi Clubs</strong>
-            <span>Digital 360°</span>
+            <span>Digital 360Â°</span>
           </div>
 
         </div>
 
         <div className="nav-label">WORKSPACE</div>
 
-        <div className="nav-item active">
+        <button type="button" className={`nav-item ${activePage === 'dashboard' ? 'active' : ''}`} onClick={() => { setActivePage('dashboard'); setSelectedClub(null) }}>
           <LayoutDashboard size={18} /> Dashboard
-        </div>
+        </button>
 
-        <div className="nav-item">
+        <button type="button" className={`nav-item ${activePage === 'regions' ? 'active' : ''}`} onClick={() => { setActivePage('regions'); setSelectedClub(null) }}>
           <MapPinned size={18} /> Regions
-        </div>
+        </button>
 
-        <div className="nav-item">
+        <button type="button" className={`nav-item ${activePage === 'clubs' ? 'active' : ''}`} onClick={() => { setActivePage('clubs'); setSelectedClub(null) }}>
           <Building2 size={18} /> Clubs
-        </div>
+        </button>
 
-        <div className="nav-item">
+        <button type="button" className={`nav-item ${activePage === 'members' ? 'active' : ''}`} onClick={() => { setActivePage('members'); setSelectedClub(null) }}>
           <Users size={18} /> Members
-        </div>
+        </button>
 
-        <div className="nav-item">
+        <button type="button" className={`nav-item ${activePage === 'leadership' ? 'active' : ''}`} onClick={() => { setActivePage('leadership'); setSelectedClub(null) }}>
           <ShieldCheck size={18} /> Leadership
-        </div>
+        </button>
 
         <div className="nav-label">OPERATIONS</div>
 
-        <div className="nav-item">
+        <button type="button" className={`nav-item ${activePage === 'events' ? 'active' : ''}`} onClick={() => { setActivePage('events'); setSelectedClub(null) }}>
           <CalendarDays size={18} /> Events
-        </div>
+        </button>
 
-        <div className="nav-item">
+        <button type="button" className={`nav-item ${activePage === 'finance' ? 'active' : ''}`} onClick={() => { setActivePage('finance'); setSelectedClub(null) }}>
           <CircleDollarSign size={18} /> Finance
-        </div>
+        </button>
 
-        <div className="nav-item">
+        <button type="button" className={`nav-item ${activePage === 'reports' ? 'active' : ''}`} onClick={() => { setActivePage('reports'); setSelectedClub(null) }}>
           <ClipboardList size={18} /> Reports
-        </div>
+        </button>
 
         <div className="sidebar-bottom">
 
@@ -323,12 +479,14 @@ export default function App() {
           <div>
             <p className="eyebrow">DISTRICT ADMINISTRATION</p>
 
-            <h1>Governor Dashboard</h1>
+            <h1>{selectedClub ? selectedClub.name : 'Governor Dashboard'}</h1>
 
             <p className="muted">
-              {district
-                ? `${district.name} · ${district.district_code}`
-                : 'Welcome to Vasavi Clubs Digital 360°'}
+              {selectedClub
+                ? 'Club overview and registration details'
+                : district
+                  ? `${district.name} Â· ${district.district_code}`
+                  : 'Welcome to Vasavi Clubs Digital 360Â°'}
             </p>
           </div>
 
@@ -352,8 +510,65 @@ export default function App() {
           </div>
         )}
 
-        {isGovernor && (
+        {isGovernor && activePage === 'dashboard' && (
           <>
+            {selectedClub ? (
+              <>
+              <section className="panel club-details-panel">
+                <div className="panel-heading">
+                  <div><h3>Club details</h3><p>Basic information currently recorded for this club</p></div>
+                  <button className="refresh-button" onClick={() => { setSelectedClub(null); setLeadership([]) }}><ArrowLeft size={16} /> Back to dashboard</button>
+                </div>
+                <div className="club-detail-grid">
+                  <div className="club-detail-item"><span>Club name</span><strong>{selectedClub.name}</strong></div>
+                  <div className="club-detail-item"><span>Club code</span><strong>{selectedClub.club_code || 'Not assigned yet'}</strong></div>
+                  <div className="club-detail-item"><span>Status</span><strong>{selectedClub.status}</strong></div>
+                  <div className="club-detail-item"><span>Region</span><strong>{regions.find((r) => r.id === selectedClub.region_id)?.name || '—'}</strong></div>
+                </div>
+              </section>
+
+              <section className="panel leadership-panel">
+                <div className="panel-heading">
+                  <div><h3>Club Leadership</h3><p>President, Secretary, Treasurer and Executive Committee</p></div>
+                  <button className="primary-button compact-button" type="button" onClick={startAddLeader}><Plus size={15} /> Add leadership</button>
+                </div>
+                {leadershipMessage && <p className="leadership-message">{leadershipMessage}</p>}
+                {leadershipLoading ? <div className="empty-state">Loading leadership details…</div> : leadership.length === 0 ? <div className="empty-state">No leadership details added yet. Select “Add leadership” to register office bearers.</div> : (
+                  <div className="leadership-list">
+                    {(['PRESIDENT','SECRETARY','TREASURER','EXECUTIVE_MEMBER'] as LeadershipPosition[]).map((position) => {
+                      const people = leadership.filter((person) => person.position === position)
+                      if (!people.length) return null
+                      return <div className="leadership-group" key={position}>
+                        <h4>{position === 'EXECUTIVE_MEMBER' ? 'Executive Committee Members' : position.charAt(0) + position.slice(1).toLowerCase()}</h4>
+                        {people.map((person) => <div className="leader-row" key={person.id}>
+                          <div className="leader-avatar"><UserRound size={18}/></div>
+                          <div className="leader-info"><strong>{person.full_name}</strong><span>{person.mobile_number || 'No mobile'}{person.email ? ` · ${person.email}` : ''}</span></div>
+                          <span className="status-dot">{person.is_active ? 'ACTIVE' : 'INACTIVE'}</span>
+                          <button className="icon-action" type="button" title="Edit" onClick={() => startEditLeader(person)}><Pencil size={15}/></button>
+                          <button className="icon-action danger-action" type="button" title="Delete" onClick={() => void deleteLeader(person)}><Trash2 size={15}/></button>
+                        </div>)}
+                      </div>
+                    })}
+                  </div>
+                )}
+                {showLeadershipForm && <form className="leadership-form" onSubmit={saveLeader}>
+                  <div className="form-heading"><h3>{editingLeader ? 'Edit leadership details' : 'Add leadership details'}</h3><button className="icon-action" type="button" onClick={() => setShowLeadershipForm(false)}><X size={17}/></button></div>
+                  <label>Position<select value={leaderPosition} onChange={(e) => setLeaderPosition(e.target.value as LeadershipPosition)}><option value="PRESIDENT">President</option><option value="SECRETARY">Secretary</option><option value="TREASURER">Treasurer</option><option value="EXECUTIVE_MEMBER">Executive Committee Member</option></select></label>
+                  <label>Full name<input value={leaderName} onChange={(e) => setLeaderName(e.target.value)} placeholder="Enter full name" required/></label>
+                  <div className="form-two-columns">
+                    <label>Mobile number<input value={leaderMobile} onChange={(e) => setLeaderMobile(e.target.value)} inputMode="tel" placeholder="Optional"/></label>
+                    <label>Email address<input type="email" value={leaderEmail} onChange={(e) => setLeaderEmail(e.target.value)} placeholder="Optional"/></label>
+                  </div>
+                  <div className="form-two-columns">
+                    <label>Term start<input type="date" value={termStart} onChange={(e) => setTermStart(e.target.value)}/></label>
+                    <label>Term end<input type="date" value={termEnd} onChange={(e) => setTermEnd(e.target.value)}/></label>
+                  </div>
+                  <div className="form-actions"><button type="button" className="refresh-button" onClick={() => setShowLeadershipForm(false)}>Cancel</button><button type="submit" className="primary-button" disabled={leaderSaving}>{leaderSaving ? 'Saving…' : 'Save leadership'}</button></div>
+                </form>}
+              </section>
+              </>
+            ) : (
+              <>
 
             <div className="welcome-banner">
 
@@ -374,13 +589,13 @@ export default function App() {
               <StatCard
                 icon={<MapPinned />}
                 label="Total Regions"
-                value={dataLoading ? '…' : String(regions.length)}
+                value={dataLoading ? 'â€¦' : String(regions.length)}
               />
 
               <StatCard
                 icon={<Building2 />}
                 label="Total Clubs"
-                value={dataLoading ? '…' : String(clubs.length)}
+                value={dataLoading ? 'â€¦' : String(clubs.length)}
               />
 
               <StatCard
@@ -388,7 +603,7 @@ export default function App() {
                 label="Active Clubs"
                 value={
                   dataLoading
-                    ? '…'
+                    ? 'â€¦'
                     : String(
                         clubs.filter(
                           (c) => c.status === 'ACTIVE'
@@ -403,7 +618,7 @@ export default function App() {
                 value={
                   district
                     ? district.status || 'ACTIVE'
-                    : '—'
+                    : 'â€”'
                 }
               />
 
@@ -426,7 +641,7 @@ export default function App() {
 
               {dataLoading ? (
                 <p className="muted">
-                  Loading regional information…
+                  Loading regional informationâ€¦
                 </p>
               ) : regions.length === 0 ? (
                 <div className="empty-state">
@@ -497,8 +712,14 @@ export default function App() {
               ) : (
                 <div className="club-list">
 
-                  {clubs.slice(0, 6).map((club) => (
-                    <div className="club-row" key={club.id}>
+                  {clubs.map((club) => (
+                    <button
+                      className="club-row club-row-button"
+                      key={club.id}
+                      type="button"
+                      onClick={() => void openClub(club)}
+                      aria-label={`View details for ${club.name}`}
+                    >
 
                       <div className="club-avatar">
                         <Building2 size={18} />
@@ -506,26 +727,71 @@ export default function App() {
 
                       <div className="club-name">
                         <strong>{club.name}</strong>
-                        <span>{club.club_code}</span>
+                        <span>{club.club_code || 'Club code not assigned'}</span>
                       </div>
 
                       <span className="status-dot">
                         {club.status}
                       </span>
-
-                    </div>
+                      <ChevronRight size={18} />
+                    </button>
                   ))}
 
                 </div>
               )}
 
             </section>
-
+              </>
+            )}
           </>
         )}
 
+        {isGovernor && activePage !== 'dashboard' && (
+          <section className="panel">
+            <div className="panel-heading">
+              <div>
+                <h3>{({ regions: 'Regions', clubs: 'Club Management', members: 'Members', leadership: 'Club Leadership', events: 'Events', finance: 'Finance', reports: 'Reports' } as Record<string, string>)[activePage]}</h3>
+                <p>District V205A · Region VII</p>
+              </div>
+              {activePage === 'clubs' ? (
+                <div className="club-heading-actions">
+                  <span className="count-pill">{clubs.length} clubs</span>
+                  <button className="primary-button compact-button" type="button" onClick={startAddClub} disabled={regions.length === 0}><Plus size={15} /> Add New Club</button>
+                </div>
+              ) : <span className="count-pill">{activePage === 'regions' ? `${regions.length} regions` : ''}</span>}
+            </div>
+            {activePage === 'clubs' && clubMessage && <p className="leadership-message">{clubMessage}</p>}
+            {activePage === 'clubs' && showClubForm && (
+              <form className="leadership-form" onSubmit={saveClub}>
+                <div className="form-heading"><h3>Register New Club</h3><button className="icon-action" type="button" onClick={() => setShowClubForm(false)}><X size={17} /></button></div>
+                <label>Club Name<input value={clubName} onChange={(e) => setClubName(e.target.value)} placeholder="Enter club name" required /></label>
+                <div className="form-two-columns">
+                  <label>Club Code (optional)<input value={clubCode} onChange={(e) => setClubCode(e.target.value)} placeholder="Enter club code" /></label>
+                  <label>Region<select value={clubRegionId} onChange={(e) => setClubRegionId(e.target.value)} required><option value="">Select region</option>{regions.map((region) => <option key={region.id} value={region.id}>{region.name} ({region.region_code})</option>)}</select></label>
+                </div>
+                <label>Status<select value={clubStatus} onChange={(e) => setClubStatus(e.target.value)}><option value="ACTIVE">ACTIVE</option><option value="INACTIVE">INACTIVE</option></select></label>
+                <div className="form-actions"><button type="button" className="refresh-button" onClick={() => setShowClubForm(false)}>Cancel</button><button type="submit" className="primary-button" disabled={clubSaving || !clubRegionId}>{clubSaving ? 'Saving…' : 'Save Club'}</button></div>
+              </form>
+            )}
+            {activePage === 'regions' && (
+              <div className="table-wrap"><table><thead><tr><th>Region</th><th>Region code</th><th>Clubs</th></tr></thead><tbody>
+                {regions.map((region) => <tr key={region.id}><td><strong>{region.name}</strong></td><td>{region.region_code}</td><td>{clubs.filter((club) => club.region_id === region.id).length}</td></tr>)}
+              </tbody></table></div>
+            )}
+            {(activePage === 'clubs' || activePage === 'leadership') && (
+              <div className="club-list">{clubs.map((club) => <button className="club-row club-row-button" key={club.id} type="button" onClick={() => { setActivePage('dashboard'); void openClub(club) }}>
+                <div className="club-avatar"><Building2 size={18} /></div><div className="club-name"><strong>{club.name}</strong><span>{club.club_code || 'Club code not assigned'}</span></div><span className="status-dot">{club.status}</span><ChevronRight size={18} />
+              </button>)}</div>
+            )}
+            {activePage === 'members' && <div className="empty-state">Member management will be added in the next development milestone.</div>}
+            {activePage === 'events' && <div className="empty-state">Event management will be added in the next development milestone.</div>}
+            {activePage === 'finance' && <div className="empty-state">Finance management will be added in the next development milestone.</div>}
+            {activePage === 'reports' && <div className="empty-state">Reports will be added in the next development milestone.</div>}
+          </section>
+        )}
+
         <footer>
-          Vasavi Clubs Digital 360° · Community service project ·
+          Vasavi Clubs Digital 360Â° Â· Community service project Â·
           Initial development release
         </footer>
 

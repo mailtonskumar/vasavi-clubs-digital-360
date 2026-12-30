@@ -1,3 +1,4 @@
+
 export type Role =
   | 'PLATFORM_ADMIN'
   | 'GOVERNOR'
@@ -36,7 +37,27 @@ export interface Region {
 export interface Club {
   id: string
   name: string
-  club_code: string
+  club_code: string | null
   status: string
   region_id: string
+}
+
+export type LeadershipPosition =
+  | 'PRESIDENT'
+  | 'SECRETARY'
+  | 'TREASURER'
+  | 'EXECUTIVE_MEMBER'
+
+export interface ClubLeadership {
+  id: string
+  club_id: string
+  position: LeadershipPosition
+  full_name: string
+  mobile_number: string | null
+  email: string | null
+  term_start: string | null
+  term_end: string | null
+  is_active: boolean
+  created_at: string
+  updated_at: string
 }

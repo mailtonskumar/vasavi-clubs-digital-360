@@ -111,3 +111,47 @@ footer{text-align:center;padding:18px;color:#99a4b1;font-size:10px}
     height: 40px;
   }
 }
+/* Append these rules to src/styles.css */
+.club-row-button{width:100%;border:0;background:transparent;text-align:left;cursor:pointer;color:inherit}
+.club-row-button:hover{background:#f7f9fc}
+.club-detail-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:13px}
+.club-detail-item{padding:15px;background:#f7f9fc;border:1px solid #e8edf3;border-radius:10px;display:grid;gap:7px;min-width:0}
+.club-detail-item span{font-size:10px;text-transform:uppercase;letter-spacing:.7px;color:#8793a2;font-weight:700}
+.club-detail-item strong{font-size:13px;color:#243b56;overflow-wrap:anywhere}
+.compact-button{display:inline-flex;align-items:center;justify-content:center;gap:7px;margin:0;padding:9px 12px;font-size:12px}
+.leadership-message{padding:10px 12px;background:#eef6ff;border:1px solid #d6e6f8;border-radius:9px;color:#315579;font-size:12px}
+.leadership-list{display:grid;gap:18px}
+.leadership-group h4{font-family:Manrope,Arial,sans-serif;color:#30445d;font-size:12px;margin:0 0 8px}
+.leader-row{display:flex;align-items:center;gap:11px;padding:11px 3px;border-bottom:1px solid #edf0f4;min-width:0}
+.leader-avatar{width:34px;height:34px;border-radius:10px;background:#eef3f8;color:#315d88;display:grid;place-items:center;flex-shrink:0}
+.leader-info{display:grid;gap:4px;flex:1;min-width:0}
+.leader-info strong{font-size:12px;color:#30445d}
+.leader-info span{font-size:10px;color:#8491a2;overflow-wrap:anywhere}
+.icon-action{width:32px;height:32px;display:grid;place-items:center;border:1px solid #dce4ee;background:#fff;border-radius:8px;color:#49627d;cursor:pointer;flex-shrink:0}
+.icon-action:hover{background:#f1f5f9}
+.danger-action{color:#a64a4a}
+.leadership-form{margin-top:20px;padding:18px;background:#f8fafc;border:1px solid #e3eaf2;border-radius:12px;display:grid;gap:13px}
+.form-heading{display:flex;justify-content:space-between;align-items:center}
+.form-heading h3{font-size:14px}
+.leadership-form label{display:grid;gap:6px;color:#40536b;font-size:11px;font-weight:700}
+.leadership-form input,.leadership-form select{width:100%;min-width:0;border:1px solid #dbe3ed;border-radius:9px;padding:11px 12px;background:#fff;color:#243b56;outline:none;font-size:12px}
+.leadership-form input:focus,.leadership-form select:focus{border-color:#3b6fa6;box-shadow:0 0 0 3px #3b6fa61a}
+.form-two-columns{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+.form-actions{display:flex;justify-content:flex-end;gap:9px;align-items:center}
+.form-actions .primary-button{margin:0;padding:10px 14px;font-size:12px}
+@media(max-width:560px){.club-detail-grid,.form-two-columns{grid-template-columns:1fr}.leader-row{flex-wrap:wrap}.leader-info{min-width:calc(100% - 55px)}.leadership-panel .panel-heading{align-items:flex-start;gap:10px;flex-wrap:wrap}}
+/* Add these rules at the end of src/styles.css */
+.nav-item {
+  width: 100%;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.nav-item:focus-visible {
+  outline: 2px solid #f1ca75;
+  outline-offset: 2px;
+}
